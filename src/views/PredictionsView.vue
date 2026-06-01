@@ -19,10 +19,34 @@ const authStore = useAuthStore()
 const { canSeePrediction } = usePremium()
 
 const selectedSport = ref(null)
-const selectedDate = ref('')
 const selectedLeagueType = ref('')
 const showFilters = ref(false)
 const dateInputRef = useTemplateRef('dateInput')
+
+function toLocalISODate(date) {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const todayStr = toLocalISODate(new Date())
+const selectedDate = ref(todayStr)
+
+const dateNav = computed(() => {
+  const days = []
+  const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  for (let i = 0; i < 7; i++) {
+    const d = new Date()
+    d.setDate(d.getDate() + i)
+    days.push({
+      value: toLocalISODate(d),
+      dayNum: d.getDate(),
+      label: i === 0 ? 'Today' : i === 1 ? 'Tmrw' : DAY_LABELS[d.getDay()],
+    })
+  }
+  return days
+})
 
 // ── Client-side filters ───────────────────────────────────────
 const confidenceFilter = ref('all')  // all | high | medium | low | value
@@ -139,7 +163,7 @@ function clearFilters() {
           {{ t('predictions.title') }}
         </h1>
         <p class="text-muted">
-          Today's expert predictions with confidence ratings
+          {{ selectedDate === todayStr ? "Today's" : selectedDate }} expert predictions with confidence ratings
         </p>
       </div>
 
@@ -160,6 +184,46 @@ function clearFilters() {
           </button>
         </div>
 
+        <!-- Day navigation — always visible -->
+        <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
+          <button
+            v-for="day in dateNav"
+            :key="day.value"
+            @click="selectedDate = day.value"
+            :class="[
+              'flex-shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-xs font-medium transition-all min-w-[52px]',
+              selectedDate === day.value
+                ? 'bg-accent text-bg border-accent shadow-sm'
+                : 'bg-surface border-border text-muted hover:border-accent/40 hover:text-text'
+            ]"
+          >
+            <span class="text-[10px] uppercase tracking-wide">{{ day.label }}</span>
+            <span class="text-base font-bold leading-tight">{{ day.dayNum }}</span>
+          </button>
+
+          <!-- Custom date button -->
+          <div class="relative flex-shrink-0">
+            <button
+              @click="dateInputRef?.showPicker()"
+              :class="[
+                'flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-all h-full',
+                !dateNav.find(d => d.value === selectedDate)
+                  ? 'bg-accent text-bg border-accent'
+                  : 'bg-surface border-border text-muted hover:border-accent/40 hover:text-text'
+              ]"
+            >
+              <CalendarIcon class="w-4 h-4" />
+              <span class="hidden sm:inline">Custom</span>
+            </button>
+            <input
+              ref="dateInput"
+              v-model="selectedDate"
+              type="date"
+              class="absolute inset-0 opacity-0 cursor-pointer w-full"
+            />
+          </div>
+        </div>
+
         <!-- Confidence chips — always visible -->
         <div class="flex flex-wrap items-center gap-2">
           <button v-for="chip in confidenceChips" :key="chip.key"
@@ -178,7 +242,7 @@ function clearFilters() {
           </span>
         </div>
 
-        <!-- Date / league / sort — hidden on mobile behind funnel -->
+        <!-- League / sort — hidden on mobile behind funnel -->
         <div :class="['flex flex-wrap items-center gap-3', showFilters ? 'flex' : 'hidden md:flex']">
           <!-- League Type Filter -->
           <div class="relative">
@@ -187,14 +251,6 @@ function clearFilters() {
               class="input-field pl-10 pr-8 py-2 w-full md:w-auto cursor-pointer appearance-none bg-surface text-sm">
               <option v-for="option in leagueTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
-          </div>
-
-          <!-- Date picker -->
-          <div class="relative">
-            <CalendarIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none z-10" />
-            <input ref="dateInput" v-model="selectedDate" type="date"
-              class="input-field pl-10 pr-4 py-2 w-full md:w-auto cursor-pointer text-sm"
-              @click="dateInputRef?.showPicker()">
           </div>
 
           <!-- Sort -->
